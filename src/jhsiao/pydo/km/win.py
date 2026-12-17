@@ -281,6 +281,9 @@ class WinKM(KM):
         else:
             ctypes.windll.user32.mouse_event(self.m.move, x, y, 0, 0)
 
+    def scroll(self, scroll):
+        ctypes.windll.user32.mouse_event(scroll[0], 0, 0, scroll[1], 0)
+
     def click(self, button):
         """A single mouse-button action."""
         ctypes.windll.user32.mouse_event(button[0], 0, 0, button[1], 0)
