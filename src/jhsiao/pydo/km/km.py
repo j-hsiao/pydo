@@ -4,55 +4,64 @@ Handle raw keyboard/mouse actions.
 """
 class Mouse(object):
     # On Arch Wayland, these correspond to: 1, 3, 2, 8, 9, 10, 11, 12
-    alias = {
-        k[0]: k for k in [
-            'left', 'right', 'middle', 'side',
-            'extra', 'forward', 'back', 'task',
-            'down', 'up'
-        ]
-    }
-    def __init__(self, buttons=None):
-        if buttons is not None:
-            self.buttons = buttons
+    alias = (
+        ('left', 'right', 'middle'),
+        ('up', 'down'),
+    )
+    button = {}
+    def __init__(self, button=None):
+        if button is not None:
+            self.button = button
+        for b in self.alias[0]:
+            for action in self.alias[1]:
+                self.button[b[0] + action[0]] = self.button.get(b + action)
 
     def __getattr__(self, attr):
         try:
-            ret = self.buttons[attr]
+            ret = self.button[attr]
         except KeyError:
             self.alias[attr]
+        setattr(self, attr, ret)
+        return ret
 
 class Keyboard(object):
+    keyup = 0
+    keydown = 1
     alias = {
-        '0': 'zero',
-        '1': 'one',
-        '2': 'two',
-        '3': 'three',
-        '4': 'four',
-        '5': 'five',
-        '6': 'six',
-        '7': 'seven',
-        '8': 'eight',
-        '9': 'nine',
-        '_0': 'zero',
-        '_1': 'one',
-        '_2': 'two',
-        '_3': 'three',
-        '_4': 'four',
-        '_5': 'five',
-        '_6': 'six',
-        '_7': 'seven',
-        '_8': 'eight',
-        '_9': 'nine',
-        '\t': 'Tab',
-        '\n': 'Return',
+        '0': '_0',
+        '1': '_1',
+        '2': '_2',
+        '3': '_3',
+        '4': '_4',
+        '5': '_5',
+        '6': '_6',
+        '7': '_7',
+        '8': '_8',
+        '9': '_9',
+        'zero': '_0',
+        'one': '_1',
+        'two': '_2',
+        'three': '_3',
+        'four': '_4',
+        'five': '_5',
+        'six': '_6',
+        'seven': '_7',
+        'eight': '_8',
+        'nine': '_9',
+        '\x1b': 'escape',
+        '\b': 'backspace',
+        '\t': 'tab',
+        '\r': 'return',
+        '\n': 'return',
+        'enter': 'return',
         '\\': 'backslash',
         '\'': 'apostrophe',
         ' ': 'space',
         '`': 'grave',
         '-': 'minus',
         '=': 'equal',
-        '[': 'bracketleft',
-        ']': 'bracketright',
+        '[': 'bracket_l',
+        ']': 'bracket_r',
         ';': 'semicolon',
         ',': 'comma',
         '.': 'period',
@@ -98,7 +107,7 @@ class KM(object):
     m = Mouse()
     k = Keyboard()
 
-    def __init__(self):
+    def __init__(self, *args, **kwargs):
         """Initialize Ydotool.
 
         Start any required daemon-like processes etc.
@@ -119,10 +128,10 @@ class KM(object):
         If absolute, move to x,y.  This might fail if mouse acceleration is on.
         """
         raise NotImplementedError
-    def click(self, button, action):
+    def click(self, button):
         """A single mouse-button action."""
         raise NotImplementedError
-    def key(self, key, action):
+    def key(self, key):
         """A single keyboard action."""
         raise NotImplementedError
 
