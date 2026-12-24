@@ -7,10 +7,18 @@ class Struct(object):
             else:
                 yield getattr(self, atr)
 
-    def __str__(self):
+    def __repr__(self):
         return type(self).__name__ + str({atr:getattr(self, atr) for atr in self.attrs})
     def __eq__(self, other):
-        return all([getattr(self, atr) == getattr(other, atr) for atr in self.attrs])
+        try:
+            return all([myattr == oattr for myattr, oattr in zip(self, other)])
+        except Exception:
+            return False
+    def __ne__(self, other):
+        return not (self == other)
+
+    def __call__(self, **kwargs):
+        return type(self)(*[kwargs.get(atr, getattr(self, atr)) for atr in self.attrs])
 
     @classmethod
     def decode(cls, bytestr):
@@ -30,6 +38,9 @@ class Struct(object):
         buf = bytearray(self.size)
         self.fmt.pack_into(buf, 0, *iter(self))
         return buf
+
+    def pack_into(self, buf, offset=0):
+        self.fmt.pack_into(buf, offset, *iter(self))
 
 
 class input_id(Struct):
@@ -130,5 +141,10 @@ if __name__ == '__main__':
     cstruct = uinput_setup.decode(cstr)
     assert pystruct == cstruct, 'Parse from c does not match manual initialization.'
     assert pystruct.encode() == cstr, 'Encode from py does not match c str.'
+    newproduct = pystruct(name=b'something else')
+    assert newproduct.id == pystruct.id
+    assert newproduct.name == b'something else'
+    assert newproduct.ff_effects_max == pystruct.ff_effects_max
+
     print('pass')
 
