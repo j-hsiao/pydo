@@ -5,7 +5,7 @@ from .km import Mouse, Keyboard, KM
 class WinMouse(Mouse):
     """Constants from https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-mouse_event"""
     alias = (
-        ('left', 'right', 'middle', 'forward', 'back', 'wheel', 'hweel'),
+        ('left', 'right', 'middle', 'forward', 'back'),
         ('up', 'down'),
     )
     xbutton1 = 0x0001
@@ -14,6 +14,7 @@ class WinMouse(Mouse):
     move = 0x0001
     absolute = 0x8000
     absmove = absolute | move
+    wheels = (0x0800, 0x1000)
     button = {
         'leftdown': (0x0002, 0),
         'leftup': (0x0004, 0),
@@ -25,10 +26,6 @@ class WinMouse(Mouse):
         # wheeldown = mouse scroll up/down
         # hwheeldown = mouse scroll left/right
         # 120 = 1 scroll tick
-        'wheeldown': (0x0800, -wheeldelta),
-        'wheelup': (0x0800, wheeldelta),
-        'hwheeldown': (0x1000, -wheeldelta),
-        'hwheelup': (0x1000, wheeldelta),
 
         # These are xdown/xup with data arg
         # these seem to be effectively
@@ -281,8 +278,11 @@ class WinKM(KM):
         else:
             ctypes.windll.user32.mouse_event(self.m.move, x, y, 0, 0)
 
-    def scroll(self, scroll):
-        ctypes.windll.user32.mouse_event(scroll[0], 0, 0, scroll[1], 0)
+    def scroll(self, *args):
+        """Scroll vertical[, horizontal]."""
+        for k, v in zip(self.m.wheels, args):
+            if v:
+                ctypes.windll.user32.mouse_event(k, 0, 0, v, 0)
 
     def click(self, button):
         """A single mouse-button action."""

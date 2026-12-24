@@ -122,7 +122,7 @@ class KM(object):
         """
         pass
 
-    def scroll(self, scroll):
+    def scroll(self, scrollv, scrollh=0):
         raise NotImplementedError
     def move(self, x, y, absolute=True):
         """Move mouse by x,y.

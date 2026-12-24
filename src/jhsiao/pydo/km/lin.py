@@ -1,44 +1,9 @@
 import os
-import shlex
-import subprocess
+import socket
 import time
 
 from .km import Mouse, Keyboard, KM
-
-ydotool_socket = '/run/pydo/ydo'
-ydotool_pid = '/run/pydo/'
-
-def daemon(dname='/run/pydo'):
-    p = subprocess.Popen(
-        ['sudo', 'bash'],
-        start_new_session=True,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        # stderr=subprocess.DEVNULL,
-    )
-    dname = os.path.abspath(dname)
-    p.stdin.write('dname={}\n'.format(dname).encode())
-    p.stdin.write(rb'''
-        [[ -d "${dname}" ]] || mkdir "${dname}"
-        if [[ -f "${dname}/pid" ]] \
-            && read -r pid <"${dname}/pid" \
-            && kill -0 $pid
-        then
-            exit
-        else
-            echo $$ >"${dname}/pid"
-            exec ydotoold -p "${dname}/socket" -P 0622 > /dev/null 2>&1 </dev/null
-        fi
-        ''')
-    p.stdin.flush()
-    p.stdin.close()
-    sockfile = os.path.join(dname, 'socket')
-    p.stdout.readline()
-    p.stdout.close()
-    while p.poll() is None and not os.path.exists(sockfile):
-        time.sleep(1)
-    return p
-
+from ._linux import input_event_codes as iec, input as ip, structs, uinput
 
 class LinMouse(Mouse):
     """ydotool mouse constants.
@@ -49,29 +14,23 @@ class LinMouse(Mouse):
     positive/negative scrolls up/down
     """
     alias = (
-        ('left', 'right', 'middle', 'side', 'extr', 'forward', 'back', 'task', 'wheel', 'hwheel'),
+        ('left', 'right', 'middle', 'side', 'extra', 'forward', 'back', 'task'),
         ('up', 'down'),
     )
 
     button = {
-        k+d: '0x{:x}'.format(v1|v2)
-        for k, v1 in {
-            'left': 0x00,
-            'right': 0x01,
-            'middle': 0x02,
-            'side': 0x03,
-            'extr': 0x04,
-            'forward': 0x05,
-            'back': 0x06,
-            'task': 0x07,}.items()
-        for d, v2 in {
-            'down': 0x40,
-            'up': 0x80,}.items()
+        k+d: structs.input_event(0, 0, iec.EV_KEY, code, value)
+        for k, code in [
+            (name, getattr(iec, 'BTN_'+name.upper()))
+            for name in ('left', 'right', 'middle', 'side', 'extra', 'forward', 'back', 'task')]
+        for d, value in {
+            'down': 1,
+            'up': 0,}.items()
     }
-    wheelup = ('mousemove', '-w', '--', 0, 1)
-    wheeldown = ('mousemove', '-w', '--', 0, -1)
-    hwheelup = ('mousemove', '-w', '--', 1, 0)
-    hwheeldown = ('mousemove', '-w', '--', -1, 0)
+    wheels = (
+        structs.input_event(0, 0, iec.EV_REL, iec.REL_WHEEL_HI_RES, 0),
+        structs.input_event(0, 0, iec.EV_REL, iec.REL_HWHEEL_HI_RES, 0),
+    )
 
 class LinKeyboard(Keyboard):
     pass
@@ -106,7 +65,7 @@ class LinKM(KM):
         """
         pass
 
-    def scroll(self, val):
+    def scroll(self, scrollv, scrollh=0):
         raise NotImplementedError
     def move(self, x, y, absolute=True):
         """Move mouse by x,y.
