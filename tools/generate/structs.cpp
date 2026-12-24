@@ -1,7 +1,8 @@
-#include <iostream>
 #include <cstddef>
-#include <utility>
+#include <cstring>
+#include <iostream>
 #include <stdexcept>
+#include <utility>
 
 #include <linux/uinput.h>
 #include <linux/input.h>
@@ -12,6 +13,14 @@ std::size_t padtil(std::size_t start, std::size_t stop) {
 		++start;
 	}
 	return stop;
+}
+
+const char * const attr(const char * const s) {
+	int last = -1;
+	for (int i=0; s[i]; ++i) {
+		if (s[i] == '.') { last = i; }
+	}
+	return s + last + 1;
 }
 
 template<class T> struct Code {};
@@ -75,46 +84,70 @@ struct Member: public Struct<T> {
 	static constexpr std::size_t offset = moffset;
 };
 
+template<class T> struct PyAttrList { const char *prefix; const char *suffix;};
+template<class T>
+std::ostream& operator<<(std::ostream &o, const PyAttrList<T> &x) {
+	for (std::size_t i=0; i<sizeof(T::attrs)/sizeof(T::attrs[0]); ++i) {
+		if (i) { o << ", "; }
+		o << x.prefix << attr(T::attrs[i]) << x.suffix;
+	}
+	return o;
+}
+
+template<class...Member> struct PyAttrTypes {};
+template<class T>
+std::ostream& operator<<(std::ostream &o, const PyAttrTypes<T> &x)
+{
+	o << T::name;
+	return o;
+}
+template<class T, class...Member>
+std::ostream& operator<<(std::ostream &o, const PyAttrTypes<T, Member...> &x)
+{
+	o << T::name << ", " << PyAttrTypes<Member...>{};
+	return o;
+}
+
+template<class...Member> struct PyAttrNargs {};
+template<class T>
+std::ostream& operator<<(std::ostream &o, const PyAttrNargs<T> &x)
+{
+	o << T::nargs;
+	return o;
+}
+template<class T, class...Member>
+std::ostream& operator<<(std::ostream &o, const PyAttrNargs<T, Member...> &x)
+{
+	o << T::nargs << ", " << PyAttrNargs<Member...>{};
+	return o;
+}
+
 template<class Derived, class T, class...Member>
 struct Nested {
 	static constexpr std::size_t size = sizeof(T);
 	static void print() { pprint(0, Member{}...); }
 
 	static void py() {
+
 		std::cout
 			<< "class " << Derived::name << R"M((Struct):
-    types = [)M"; namelist(Member{}...); std::cout << R"M(]
-    nargs = [)M"; narglist(Member{}...); std::cout << R"M(]
+    types = [)M" << PyAttrTypes<Member...>{} << R"M(]
+    nargs = [)M" << PyAttrNargs<Member...>{} << R"M(]
     size = )M" << sizeof(T) << R"M(
     fmt = struct.Struct(')M"; print(); std::cout << R"M(')
-    attrs = [)M" << Derived::sattrs << R"M(]
+    attrs = [)M" << PyAttrList<Derived>{"'", "'"} << R"M(]
+
+    assert size == fmt.size, 'Struct size and C size do not match {} vs {}.'.format(fmt.size, size)
+
     def __init__(self, *args):
         """Initialize )M" << Derived::name << R"M(
 
-        Arguments: )M" << Derived::attrs << R"M(
+        Arguments: )M" << PyAttrList<Derived>{"", ""} << R"M(
         """
-        )M" << Derived::selfattrs << " = args\n"
-			;
+        )M" << PyAttrList<Derived>{"self.", ""} << " = args\n";
 	}
 
 	private:
-		template<class V, class...Rem>
-		static void narglist(V &&v, Rem&&...rem) {
-			std::cout << V::nargs << ",";
-			narglist(std::forward<Rem>(rem)...);
-		}
-		static void narglist() {}
-
-		template<class V, class...Rem>
-		static void namelist(V &&v, Rem&&...rem) {
-			std::cout << V::name << ",";
-			namelist(std::forward<Rem>(rem)...);
-		}
-		static void namelist() {}
-
-
-
-
 		template<class V>
 		static void pprint(std::size_t offset, V&&v) {
 			if (offset > V::offset) {
@@ -134,10 +167,7 @@ struct Nested {
 			V::print();
 			pprint(V::offset + V::size, std::forward<Rem>(rem)...);
 		}
-
 };
-
-
 
 #define MEMBER1(tp, mem) Member<decltype(tp::mem), offsetof(tp, mem)>
 #define MEMBER2(tp, a, b) MEMBER1(tp, a), MEMBER1(tp, b)
@@ -148,21 +178,13 @@ struct Nested {
 #define MEMBER7(tp, a, ...) MEMBER1(tp, a), MEMBER6(tp, __VA_ARGS__)
 
 
-#define OATTR1(self, a) #self "." #a
-#define OATTR2(self, a, ...) OATTR1(self, a) ", " OATTR1(self, __VA_ARGS__)
-#define OATTR3(self, a, ...) OATTR1(self, a) ", " OATTR2(self, __VA_ARGS__)
-#define OATTR4(self, a, ...) OATTR1(self, a) ", " OATTR3(self, __VA_ARGS__)
-#define OATTR5(self, a, ...) OATTR1(self, a) ", " OATTR4(self, __VA_ARGS__)
-#define OATTR6(self, a, ...) OATTR1(self, a) ", " OATTR5(self, __VA_ARGS__)
-#define OATTR7(self, a, ...) OATTR1(self, a) ", " OATTR6(self, __VA_ARGS__)
-
-#define SATTR1(a)  "'" #a "'"
-#define SATTR2(a, ...) SATTR1(a) ", " SATTR1(__VA_ARGS__)
-#define SATTR3(a, ...) SATTR1(a) ", " SATTR2(__VA_ARGS__)
-#define SATTR4(a, ...) SATTR1(a) ", " SATTR3(__VA_ARGS__)
-#define SATTR5(a, ...) SATTR1(a) ", " SATTR4(__VA_ARGS__)
-#define SATTR6(a, ...) SATTR1(a) ", " SATTR5(__VA_ARGS__)
-#define SATTR7(a, ...) SATTR1(a) ", " SATTR6(__VA_ARGS__)
+#define SATTR1(a)  #a
+#define SATTR2(a, ...) SATTR1(a), SATTR1(__VA_ARGS__)
+#define SATTR3(a, ...) SATTR1(a), SATTR2(__VA_ARGS__)
+#define SATTR4(a, ...) SATTR1(a), SATTR3(__VA_ARGS__)
+#define SATTR5(a, ...) SATTR1(a), SATTR4(__VA_ARGS__)
+#define SATTR6(a, ...) SATTR1(a), SATTR5(__VA_ARGS__)
+#define SATTR7(a, ...) SATTR1(a), SATTR6(__VA_ARGS__)
 
 #define STR(...) #__VA_ARGS__
 
@@ -170,10 +192,10 @@ struct Nested {
 	template<> struct Struct<tp>: public Nested<Struct<tp>, tp, MEMBER##n(tp, __VA_ARGS__)> { \
 		static constexpr int nargs = n; \
 		static constexpr const char * const name = #tp; \
-		static constexpr const char * const attrs = #__VA_ARGS__; \
-		static constexpr const char * const sattrs = SATTR##n(__VA_ARGS__); \
-		static constexpr const char * const selfattrs = OATTR##n(self, __VA_ARGS__); \
-	};
+		static const char * const attrs[]; \
+	}; \
+	const char * const Struct<tp>::attrs[] = {SATTR##n(__VA_ARGS__)};
+
 
 struct Dummy { int a; char b; int c; char d; };
 struct Dummy2 { Dummy a; char x, y, z; };
@@ -187,6 +209,18 @@ MKSTRUCT(uinput_abs_setup, 2, code, absinfo)
 MKSTRUCT(uinput_user_dev, 7, name, id, ff_effects_max, absmax, absmin, absfuzz, absflat)
 MKSTRUCT(input_event, 5, input_event_sec, input_event_usec, type, code, value)
 
+template<class T>
+void printbytes(const T &x) {
+	const char *c = reinterpret_cast<const char*>(&x);
+	const char * lut = "0123456789abcdef";
+	std::cout << "bytes([";
+	for (std::size_t i=0; i<sizeof(T); ++i) {
+		if (i) { std::cout << ","; }
+		std::cout << static_cast<int>(c[i]);
+	}
+	std::cout << "])";
+}
+
 
 int main(int argc, char *argv[]) {
 	std::cout << R"M(import struct
@@ -197,6 +231,31 @@ class Struct(object):
                 yield from getattr(self, atr)
             else:
                 yield getattr(self, atr)
+
+    def __str__(self):
+        return type(self).__name__ + str({atr:getattr(self, atr) for atr in self.attrs})
+    def __eq__(self, other):
+        return all([getattr(self, atr) == getattr(other, atr) for atr in self.attrs])
+
+    @classmethod
+    def decode(cls, bytestr):
+        tup = cls.fmt.unpack(bytestr)
+        idx = 0
+        args = []
+        for tp, n in zip(cls.types, cls.nargs):
+            if tp is bytes and n == 1:
+                args.append(tup[idx].split(b'\0', 1)[0])
+            else:
+                args.append(tp(*tup[idx:idx+n]))
+            idx += n
+        return cls(*args)
+
+    def encode(self):
+        """Encode as a mutable buffer (bytearray)."""
+        buf = bytearray(self.size)
+        self.fmt.pack_into(buf, 0, *iter(self))
+        return buf
+
 )M" << std::endl;
 
 	//print<Dummy>();
@@ -209,5 +268,17 @@ class Struct(object):
 	Struct<uinput_user_dev>::py();
 	Struct<input_event>::py();
 
+	uinput_setup tst{{0,1,2,3}, {'h', 'e', 'l', 'l', 'o', 0}, 4};
+
+	std::cout << R"M(
+if __name__ == '__main__':
+    cstr = )M"; printbytes(tst); std::cout << R"M(
+    pystruct = uinput_setup(input_id(0, 1, 2, 3), b'hello', 4)
+    assert len(cstr) == uinput_setup.size, 'sizes do not match.'
+    cstruct = uinput_setup.decode(cstr)
+    assert pystruct == cstruct, 'Parse from c does not match manual initialization.'
+    assert pystruct.encode() == cstr, 'Encode from py does not match c str.'
+    print('pass')
+)M" << std::endl;
 	return 0;
 }

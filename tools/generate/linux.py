@@ -110,17 +110,17 @@ if __name__ == '__main__':
     ):
         code, includes = generate(header)
         if code:
-            topy(os.path.join(args.outdir, header), code, includes)
+            topy(os.path.join(args.outdir, '_' + header), code, includes)
             allincludes.update(includes)
 
-    exe = os.path.join(os.path.dirname(__file__), '.build', 'struct')
-    cpp = os.path.join(os.path.dirname(__file__), 'struct.cpp')
+    exe = os.path.join(os.path.dirname(__file__), '.build', 'structs')
+    cpp = os.path.join(os.path.dirname(__file__), 'structs.cpp')
     cmd = ['g++', '-std=c++11', '-o', exe, cpp]
     for item in allincludes:
         cmd.append('-I')
         cmd.append(item)
     sp.check_call(cmd)
     stdo = sp.check_output([exe])
-    with open(os.path.join(args.outdir, 'linux', 'struct.py'), 'wb') as f:
+    with open(os.path.join(args.outdir, '_linux', 'structs.py'), 'wb') as f:
         f.write(stdo)
 
