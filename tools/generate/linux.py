@@ -110,7 +110,9 @@ if __name__ == '__main__':
     ):
         code, includes = generate(header)
         if code:
-            topy(os.path.join(args.outdir, '_' + header), code, includes)
+            headout = os.path.join(
+                args.outdir, '_linux', 'generated', os.path.basename(header))
+            topy(headout, code, includes)
             allincludes.update(includes)
 
     exe = os.path.join(os.path.dirname(__file__), '.build', 'structs')
@@ -121,6 +123,6 @@ if __name__ == '__main__':
         cmd.append(item)
     sp.check_call(cmd)
     stdo = sp.check_output([exe])
-    with open(os.path.join(args.outdir, '_linux', 'structs.py'), 'wb') as f:
+    with open(os.path.join(args.outdir, '_linux', 'generated', 'structs.py'), 'wb') as f:
         f.write(stdo)
 

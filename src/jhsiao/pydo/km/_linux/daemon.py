@@ -89,7 +89,15 @@ class Device(object):
             name,
             0
         )
+        if iec.EV_ABS in self.codes:
+            xinfo = structs.input_absinfo(0, 0, 0xFFFF, 0, 0, 100)
+            yinfo = structs.input_absinfo(0, 0, 0xFFFF, 0, 0, 100)
 
+            xaxis = structs.uinput_abs_setup(iec.ABS_X, xinfo)
+            yaxis = structs.uinput_abs_setup(iec.ABS_Y, yinfo)
+
+            fcntl.ioctl(fd, uinput.UI_ABS_SETUP, xaxis.encode())
+            fcntl.ioctl(fd, uinput.UI_ABS_SETUP, yaxis.encode())
 
         fcntl.ioctl(fd, uinput.UI_DEV_SETUP, setup.encode())
         fcntl.ioctl(fd, uinput.UI_DEV_CREATE)
@@ -159,7 +167,6 @@ if __name__ == '__main__':
             try:
                 lg.info('new connection')
                 ie = structs.input_event
-                tvals = ie.attrs[:2]
                 SYNREPORT = ie(0, 0, iec.EV_SYN, iec.SYN_REPORT, 0)
                 while 1:
                     raw = await reader(ie.size)
@@ -168,11 +175,13 @@ if __name__ == '__main__':
                     if (SYNREPORT != ev) and (ev.code not in self.dev.codes.get(ev.type, ())):
                         lg.error('Drop conection: bad input_event %s', ev)
                         return
-                    parts = list(ev)
-                    if parts[0] or parts[1]:
-                        self.dev.write(ie.fmt.pack(0, 0, *parts[2:]))
-                    else:
-                        self.dev.write(raw)
+                    if ev.type == iec.EV_KEY and (ev.value < 0 or 1 < ev.value):
+                        ev = ev(value=int(bool(ev.value)))
+                        raw = ev.encode()
+                    elif ev.type == iec.EV_ABS and ():
+                        # TODO rescale value to proper range
+                        pass
+                    self.dev.write(raw)
             finally:
                 writer.close()
                 await writer.wait_closed()

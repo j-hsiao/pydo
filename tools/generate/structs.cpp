@@ -15,14 +15,6 @@ std::size_t padtil(std::size_t start, std::size_t stop) {
 	return stop;
 }
 
-const char * const attr(const char * const s) {
-	int last = -1;
-	for (int i=0; s[i]; ++i) {
-		if (s[i] == '.') { last = i; }
-	}
-	return s + last + 1;
-}
-
 template<class T> struct Code {};
 template<> struct Code<char> { static constexpr const char * const name = "int"; static constexpr char value = 'c'; };
 template<> struct Code<signed char> { static constexpr const char * const name = "int"; static constexpr char value = 'b'; };
@@ -89,7 +81,7 @@ template<class T>
 std::ostream& operator<<(std::ostream &o, const PyAttrList<T> &x) {
 	for (std::size_t i=0; i<sizeof(T::attrs)/sizeof(T::attrs[0]); ++i) {
 		if (i) { o << ", "; }
-		o << x.prefix << attr(T::attrs[i]) << x.suffix;
+		o << x.prefix << T::attrs[i] << x.suffix;
 	}
 	return o;
 }
@@ -138,6 +130,7 @@ struct Nested {
     attrs = [)M" << PyAttrList<Derived>{"'", "'"} << R"M(]
 
     assert size == fmt.size, 'Struct size and C size do not match {} vs {}.'.format(fmt.size, size)
+    assert all(['.' not in _ for _ in attrs])
 
     def __init__(self, *args):
         """Initialize )M" << Derived::name << R"M(
@@ -207,7 +200,24 @@ MKSTRUCT(uinput_setup, 3, id, name, ff_effects_max)
 MKSTRUCT(input_absinfo, 6, value, minimum, maximum, fuzz, flat, resolution)
 MKSTRUCT(uinput_abs_setup, 2, code, absinfo)
 MKSTRUCT(uinput_user_dev, 7, name, id, ff_effects_max, absmax, absmin, absfuzz, absflat)
-MKSTRUCT(input_event, 5, input_event_sec, input_event_usec, type, code, value)
+
+// input_event seems like it sometimes
+// input_event_[u]sec members are macros
+// so the attr name gets expanded wrong in the macro
+// manually define this class.
+template<> struct Struct<input_event>: public Nested<Struct<input_event>, input_event,
+	MEMBER5(input_event, input_event_sec, input_event_usec, type, code, value)> { \
+	static constexpr int nargs = 5; \
+	static constexpr const char * const name = "input_event"; \
+	static const char * const attrs[]; \
+}; \
+const char * const Struct<input_event>::attrs[] = {
+	"sec",
+	"usec",
+	"type",
+	"code",
+	"value"
+};
 
 template<class T>
 void printbytes(const T &x) {
