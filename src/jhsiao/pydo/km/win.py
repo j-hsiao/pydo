@@ -41,16 +41,16 @@ class WinKeyboard(Keyboard):
     keydown = 0x0000
     keyup = 0x0002
     key = {
-        '_0': 0x30, #	0 key
-        '_1': 0x31, #	1 key
-        '_2': 0x32, #	2 key
-        '_3': 0x33, #	3 key
-        '_4': 0x34, #	4 key
-        '_5': 0x35, #	5 key
-        '_6': 0x36, #	6 key
-        '_7': 0x37, #	7 key
-        '_8': 0x38, #	8 key
-        '_9': 0x39, #	9 key
+        '0': 0x30, #	0 key
+        '1': 0x31, #	1 key
+        '2': 0x32, #	2 key
+        '3': 0x33, #	3 key
+        '4': 0x34, #	4 key
+        '5': 0x35, #	5 key
+        '6': 0x36, #	6 key
+        '7': 0x37, #	7 key
+        '8': 0x38, #	8 key
+        '9': 0x39, #	9 key
         'a': 0x41, #	A key
         'b': 0x42, #	B key
         'c': 0x43, #	C key
@@ -81,14 +81,14 @@ class WinKeyboard(Keyboard):
         'grave': 0xC0, #	It can vary by keyboard. For the US ANSI keyboard, the Grave Accent and Tilde key
         'minus': 0xBD, #	For any country/region, the Dash and Underscore key
         'equal': 0xBB, #	For any country/region, the Equals and Plus key
-        'bracket_l': 0xDB, #	It can vary by keyboard. For the US ANSI keyboard, the Left Brace key
-        'bracket_r': 0xDD, #	It can vary by keyboard. For the US ANSI keyboard, the Right Brace key
+        'leftbrace': 0xDB, #	It can vary by keyboard. For the US ANSI keyboard, the Left Brace key
+        'rightbrace': 0xDD, #	It can vary by keyboard. For the US ANSI keyboard, the Right Brace key
         'backslash': 0xDC, #	It can vary by keyboard. For the US ANSI keyboard, the Backslash and Pipe key
         'vk_oem_102': 0xE2, #	It can vary by keyboard. For the European ISO keyboard, the Backslash and Pipe key
         'semicolon': 0xBA, #	It can vary by keyboard. For the US ANSI keyboard , the Semiсolon and Colon key
         'apostrophe': 0xDE, #	It can vary by keyboard. For the US ANSI keyboard, the Apostrophe and Double Quotation Mark key
         'comma': 0xBC, #	For any country/region, the Comma and Less Than key
-        'period': 0xBE, #	For any country/region, the Period and Greater Than key
+        'dot': 0xBE, #	For any country/region, the Period and Greater Than key
         'slash': 0xBF, #	It can vary by keyboard. For the US ANSI keyboard, the Forward Slash and Question Mark key
         'f1': 0x70, #	F1 key
         'f2': 0x71, #	F2 key
@@ -114,28 +114,28 @@ class WinKeyboard(Keyboard):
         'f22': 0x85, #	F22 key
         'f23': 0x86, #	F23 key
         'f24': 0x87, #	F24 key
-        'escape': 0x1B, #	Esc key
+        'esc': 0x1B, #	Esc key
         'backspace': 0x08, #	Backspace key
-        'return': 0x0D, #	Enter key
+        'enter': 0x0D, #	Enter key
         'insert': 0x2D, #	Insert key
         'home': 0x24, #	Home key
-        'prior': 0x21, #	Page up key
+        'pageup': 0x21, #	Page up key
         'delete': 0x2E, #	Delete key
         'end': 0x23, #	End key
-        'next': 0x22, #	Page down key
+        'pagedown': 0x22, #	Page down key
         'tab': 0x09, #	Tab key
-        'caps_lock': 0x14, #	Caps lock key
-        'scroll_lock': 0x91, #	Scroll lock key
-        'num_lock': 0x90, #	Num lock key
+        'capslock': 0x14, #	Caps lock key
+        'scrolllock': 0x91, #	Scroll lock key
+        'numlock': 0x90, #	Num lock key
         'pause': 0xB3, #	Play/Pause Media key
         'super_l': 0x5B, #	Left Windows logo key
         'super_r': 0x5C, #	Right Windows logo key
-        'alt_l': 0xA4, #	Left Alt key
-        'alt_r': 0xA5, #	Right Alt key
-        'shift_l': 0xA0, #	Left Shift key
-        'shift_r': 0xA1, #	Right Shift key
-        'control_l': 0xA2, #	Left Ctrl key
-        'control_r': 0xA3, #	Right Ctrl key
+        'leftalt': 0xA4, #	Left Alt key
+        'rightalt': 0xA5, #	Right Alt key
+        'leftshift': 0xA0, #	Left Shift key
+        'rightshift': 0xA1, #	Right Shift key
+        'leftcontrol': 0xA2, #	Left Ctrl key
+        'rightcontrol': 0xA3, #	Right Ctrl key
         'shift': 0x10, #	Shift key (for use with keystate?)
         'control': 0x11, #	Ctrl key (for use with keystate?)
         'alt': 0x12, #	Alt key (for use with keystate?)
@@ -144,21 +144,21 @@ class WinKeyboard(Keyboard):
         'down': 0x28, #	Down arrow key
         'right': 0x27, #	Right arrow key
         'printscreen': 0x2C, #	Print screen key
-        'kp_0': 0x60, #	Numeric keypad 0 key
-        'kp_1': 0x61, #	Numeric keypad 1 key
-        'kp_2': 0x62, #	Numeric keypad 2 key
-        'kp_3': 0x63, #	Numeric keypad 3 key
-        'kp_4': 0x64, #	Numeric keypad 4 key
-        'kp_5': 0x65, #	Numeric keypad 5 key
-        'kp_6': 0x66, #	Numeric keypad 6 key
-        'kp_7': 0x67, #	Numeric keypad 7 key
-        'kp_8': 0x68, #	Numeric keypad 8 key
-        'kp_9': 0x69, #	Numeric keypad 9 key
-        'kp_asterisk': 0x6A, #	Multiply key
-        'kp_plus': 0x6B, #	Add key
-        'kp_minus': 0x6D, #	Subtract key
-        'kp_period': 0x6E, #	Decimal key
-        'kp_slash': 0x6F, #	Divide key
+        'kp0': 0x60, #	Numeric keypad 0 key
+        'kp1': 0x61, #	Numeric keypad 1 key
+        'kp2': 0x62, #	Numeric keypad 2 key
+        'kp3': 0x63, #	Numeric keypad 3 key
+        'kp4': 0x64, #	Numeric keypad 4 key
+        'kp5': 0x65, #	Numeric keypad 5 key
+        'kp6': 0x66, #	Numeric keypad 6 key
+        'kp7': 0x67, #	Numeric keypad 7 key
+        'kp8': 0x68, #	Numeric keypad 8 key
+        'kp9': 0x69, #	Numeric keypad 9 key
+        'kpasterisk': 0x6A, #	Multiply key
+        'kpplus': 0x6B, #	Add key
+        'kpminus': 0x6D, #	Subtract key
+        'kpdot': 0x6E, #	Decimal key
+        'kpslash': 0x6F, #	Divide key
 
         'vk_separator': 0x6C, #	Separator key
         'vk_lbutton': 0x01, #	Left mouse button

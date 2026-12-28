@@ -33,7 +33,11 @@ class LinMouse(Mouse):
     )
 
 class LinKeyboard(Keyboard):
-    pass
+    key = {
+        k.split('_', 1)[1].lower(): getattr(iec, k)
+        for k in dir(iec)
+        if k.startswith('KEY_')
+    }
 
 class LinKM(KM):
     """Perform keyboard/mouse actions.
@@ -49,13 +53,13 @@ class LinKM(KM):
     m = LinMouse()
     k = LinKeyboard()
 
-
-    def __init__(self, *args, **kwargs):
+    def __init__(self, path='/run/pydo/socket', **kwargs):
         """Initialize Ydotool.
 
         Start any required daemon-like processes etc.
         """
-        pass
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.connect(path)
 
     def shutdown(self):
         """Stop any related daemon-like processes.
@@ -63,7 +67,6 @@ class LinKM(KM):
         If not called, then they will remain.  Other processes/instances
         will not need to start them.
         """
-        pass
 
     def scroll(self, scrollv, scrollh=0):
         raise NotImplementedError
