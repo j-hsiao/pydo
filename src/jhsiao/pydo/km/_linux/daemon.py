@@ -1,5 +1,11 @@
+import argparse
+import asyncio
+import grp
 import logging
 import os
+import pwd
+import subprocess as sp
+import sys
 
 from . import input as ip, uinput, input_event_codes as iec, structs, device
 
@@ -95,13 +101,13 @@ async def run(args):
                 if os.path.exists(args.path):
                     os.remove(args.path)
 
-if __name__ == '__main__':
-    import sys
-    import asyncio
-    import argparse
-    import pwd
-    import grp
+def launch()
+    if os.environ.get('USER') == 'root':
+    else:
+        cmd = ['sudo', sys.executable, '-m', 'jhsiao.pydo.km._linux.daemon']
+        sys.argv[1:]
 
+if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO, stream=sys.stderr)
     p = argparse.ArgumentParser()
     p.add_argument('-l', '--loglevel', default='info', help='[name=]value', nargs='*')
