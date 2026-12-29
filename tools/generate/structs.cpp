@@ -1,3 +1,4 @@
+#include <climits>
 #include <cstddef>
 #include <cstring>
 #include <iostream>
@@ -118,6 +119,7 @@ template<class Derived, class T, class...Member>
 struct Nested {
 	static constexpr std::size_t size = sizeof(T);
 	static void print() { pprint(0, Member{}...); }
+	static void cprint() { cpprint(Member{}...); }
 
 	static void py() {
 
@@ -126,7 +128,9 @@ struct Nested {
     types = [)M" << PyAttrTypes<Member...>{} << R"M(]
     nargs = [)M" << PyAttrNargs<Member...>{} << R"M(]
     size = )M" << sizeof(T) << R"M(
-    fmt = struct.Struct(')M"; print(); std::cout << R"M(')
+    components = [)M"; cprint(); std::cout << R"M(]
+    fmt = struct.Struct('@)M"; print(); std::cout << R"M(')
+    offsets = [)M"; poffset(Member{}...); std::cout << R"M(]
     attrs = [)M" << PyAttrList<Derived>{"'", "'"} << R"M(]
 
     assert size == fmt.size, 'Struct size and C size do not match {} vs {}.'.format(fmt.size, size)
@@ -141,6 +145,14 @@ struct Nested {
 	}
 
 	private:
+		template<class V>
+		static void poffset(V &&v) { std::cout << V::offset; }
+		template<class V, class...Rem>
+		static void poffset(V &&v, Rem&&...rem) {
+			std::cout << V::offset << ", ";
+			poffset(std::forward<Rem>(rem)...);
+		}
+
 		template<class V>
 		static void pprint(std::size_t offset, V&&v) {
 			if (offset > V::offset) {
@@ -159,6 +171,17 @@ struct Nested {
 			padtil(offset, V::offset);
 			V::print();
 			pprint(V::offset + V::size, std::forward<Rem>(rem)...);
+		}
+
+		template<class V>
+		static void cpprint(V&&v) {
+			std::cout << "'"; V::print(); std::cout << "'";
+		}
+		template<class V, class...Rem>
+		static void cpprint(V&&v, Rem&&...rem) {
+			cpprint(std::forward<V>(v));
+			std::cout << ", ";
+			cpprint(std::forward<Rem>(rem)...);
 		}
 };
 
@@ -256,6 +279,38 @@ class Struct(object):
         return type(self)(*[kwargs.get(atr, getattr(self, atr)) for atr in self.attrs])
 
     @classmethod
+    def substruct(cls, *names, **kwargs):
+        """Return a struct.Struct to parse only the named attrs.
+
+        kwargs:
+            offset: bool=False, return (offset, struct).  Otherwise, the
+                    offset will be part of the struct as initial padding.
+        """
+        nameidx = 0
+        components = ['@']
+        pos = 0
+        it = zip(cls.attrs, cls.components, cls.offsets)
+        for name in names:
+            for nm, fmt, off in it:
+                if name == nm:
+                    if pos:
+                        components.append('{}x'.format(off - pos))
+                    else:
+                        components.append(off)
+                    components.append(fmt)
+                    pos = off + struct.Struct('@'+fmt).size
+                    break
+            else:
+                raise ValueError('names do not match ordered attrs.')
+        if kwargs.get('offset', False):
+            offset = components[1]
+            components[1] = ''
+            return offset, struct.Struct(''.join(components))
+        else:
+            components[1] = '{}x'.format(components[1])
+            return struct.Struct(''.join(components))
+
+    @classmethod
     def decode(cls, bytestr):
         tup = cls.fmt.unpack(bytestr)
         idx = 0
@@ -292,6 +347,7 @@ class Struct(object):
 	uinput_setup tst{{0,1,2,3}, {'h', 'e', 'l', 'l', 'o', 0}, 4};
 
 	std::cout << R"M(
+CHAR_BIT = )M" << CHAR_BIT << R"M(
 if __name__ == '__main__':
     cstr = )M"; printbytes(tst); std::cout << R"M(
     pystruct = uinput_setup(input_id(0, 1, 2, 3), b'hello', 4)
@@ -303,6 +359,20 @@ if __name__ == '__main__':
     assert newproduct.id == pystruct.id
     assert newproduct.name == b'something else'
     assert newproduct.ff_effects_max == pystruct.ff_effects_max
+
+    offset, sub = pystruct.substruct('name', offset=True)
+    assert sub.unpack_from(pystruct.encode(), offset)[0].split(b'\0', 1)[0] == b'hello'
+    try:
+        pystruct.substruct('ff_effects_max', 'name')
+        assert False, "unordered names should fail"
+    except ValueError:
+        pass
+    offset, sub = pystruct.substruct('name', 'ff_effects_max', offset=True)
+    nm, fmax = sub.unpack_from(pystruct.encode(), offset)
+    assert nm.split(b'\0',1)[0] == b'hello'
+    assert fmax == 4
+
+    assert (nm, fmax) == pystruct.substruct('name', 'ff_effects_max').unpack(pystruct.encode())
 
     print('pass')
 )M" << std::endl;
