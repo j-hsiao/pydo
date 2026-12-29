@@ -6,6 +6,7 @@ import os
 import pwd
 import subprocess as sp
 import sys
+import traceback
 
 from . import input as ip, uinput, input_event_codes as iec, structs, device
 
@@ -20,34 +21,43 @@ class Handler(object):
         try:
             lg.info('new connection')
             ie = structs.input_event
-            SYNREPORT = ie(0, 0, iec.EV_SYN, iec.SYN_REPORT, 0)
+
+            tcv = structs.input_event.substruct('type', 'code', 'value')
+
+            SYNREPORT = (iec.EV_SYN, iec.SYN_REPORT, 0)
             while 1:
                 raw = await reader(ie.size)
                 assert len(raw) == ie.size
-                ev = ie.decode(raw)
-                lg.debug('Got event: %s', ev)
-                if ev == SYNREPORT:
+                subev = tcv.unpack(raw)
+                lg.debug('Got event: %s', subev)
+                if subev == SYNREPORT:
                     self.dev.flush()
                     continue
-                if ev.code not in self.dev.codes.get(ev.type, ()):
-                    lg.error('Drop conection: bad input_event %s', ev)
+                tp, code, val = subev
+                if code not in self.dev.codes.get(tp, ()):
+                    message = 'Drop connection: bad input_event {}:{} {}'.format(
+                        device._rev[tp][''], device._rev[tp][code], val)
+                    lg.error(message)
+                    writer.write(message.encode('utf-8'))
                     return
-                if ev.type == iec.EV_KEY and (ev.value < 0 or 1 < ev.value):
-                    ev = ev(value=int(bool(ev.value)))
-                    raw = ev.encode()
-                elif ev.type == iec.EV_ABS:
-                    if  ev.code == iec.ABS_X:
-                        if ev.value < 0:
-                            ev.value = 0
-                        elif ev.value > self.dev.absrange[0]:
-                            ev.value = self.dev.absrange[0]
-                    elif ev.code == iec.ABS_Y:
-                        if ev.value < 0:
-                            ev.value = 0
-                        elif ev.value > self.dev.absrange[1]:
-                            ev.value = self.dev.absrange[1]
+                if tp == iec.EV_KEY:
+                    if val < 0 or 1 < val:
+                        lg.error('Key value must be 0/1.')
+                        writer.write(b'Key value must be 0 or 1.')
+                        return
+                elif tp == iec.EV_ABS:
+                    if val < 0 or self.dev.MAX_AXIS < val:
+                        message = 'ABS value must be from 0 to {}'.format(self.dev.MAX_AXIS)
+                        lg.error(message)
+                        writer.write(message.encode())
+                        return
                 self.dev.write(raw)
+        except Exception:
+            lg.exception('Error handling client')
+            writer.write(b'\n')
+            writer.write(traceback.format_exc().encode())
         finally:
+            await writer.drain()
             writer.close()
             await writer.wait_closed()
 
@@ -82,6 +92,7 @@ def handle_loglevels(levels):
             lvl = int(lvl)
         else:
             lvl = getattr(logging, lvl.upper(), logging.INFO)
+        lg.debug('%s: %s', name, lvl)
         logging.getLogger(name).setLevel(lvl)
 
 async def run(args):
@@ -101,11 +112,26 @@ async def run(args):
                 if os.path.exists(args.path):
                     os.remove(args.path)
 
-def launch()
+def launch(*args):
+    """launch daemon.
+
+    args: str args as would be on commandline.
+    """
     if os.environ.get('USER') == 'root':
+        cmd = [sys.executable, '-m', __name__]
+        cmd.extend(args)
+        return sp.Popen(
+            cmd, start_new_session=True,
+            stdin=sp.DEVNULL,
+            stderr=sp.DEVNULL,
+            stdout=sp.DEVNULL,
+        )
     else:
-        cmd = ['sudo', sys.executable, '-m', 'jhsiao.pydo.km._linux.daemon']
-        sys.argv[1:]
+        cmd = [
+            'sudo', sys.executable, '-c',
+            'from {} import launch; launch(*{}).wait()'.format(__name__, args)
+        ]
+        return sp.Popen(cmd)
 
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO, stream=sys.stderr)
